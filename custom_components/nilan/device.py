@@ -52,6 +52,7 @@ class Device:
         self._modbus = modbus.ModbusHub(self.hass, self._client_config)
         self._attributes = {}
         self._air_geo_type = 0
+        self._legacy_device_type_suffix = ""
 
     async def async_close(self):
         """Close modbus connection."""
@@ -159,6 +160,13 @@ class Device:
         return self._device_type
 
     @property
+    def get_legacy_device_type(self):
+        """Device type used by earlier versions, if it differs from the current one."""
+        if self._legacy_device_type_suffix:
+            return self._device_type + self._legacy_device_type_suffix
+        return None
+
+    @property
     def get_device_hw_version(self):
         """Device hardware version."""
         return self._device_hw_ver
@@ -186,12 +194,27 @@ class Device:
                 version += char1 + char2
             version = version.replace(" ", "")
             _LOGGER.debug("SW Minor = %s", version)
-            if version == "1":
-                _LOGGER.debug("CompactP type = AIR")
-                return 1
-            if version == "2":
-                _LOGGER.debug("CompactP type = GEO")
-                return 2
+            if version in ("1", "2"):
+                air_geo_type = int(version)
+                type_name = "AIR" if air_geo_type == 1 else "GEO"
+                # The software minor version alone is not reliable: a regular
+                # Compact P can run e.g. software 8.1.x. Only treat the unit as
+                # AIR/GEO when the controller answers the heat pump (HPS) registers.
+                probe = await self._modbus.async_pb_call(
+                    self._unit_id, CTS602InputRegisters.hps_alarm_count, 1, "input"
+                )
+                if probe is not None:
+                    _LOGGER.debug("CompactP type = %s", type_name)
+                    return air_geo_type
+                _LOGGER.info(
+                    "Software minor version %s suggests a Compact P %s, but the "
+                    "controller does not answer the heat pump (HPS) registers; "
+                    "treating it as a regular Compact P",
+                    version,
+                    type_name,
+                )
+                # Earlier versions registered this device as "<type> AIR/GEO".
+                self._legacy_device_type_suffix = " " + type_name
         _LOGGER.debug("CompactP type = Regular")
         return 0
 
@@ -1142,7 +1165,7 @@ class Device:
     async def get_hps_t22_shw_bottom_temperature(self) -> float:
         """Get HPS T22 SHW Bottom Temperature."""
         result = await self._modbus.async_pb_call(
-            self._unit_id, CTS602InputRegisters.hps_input_t22_shw_bottom, 1, "input"
+            self._unit_id, CTS602InputRegisters.hps_input_t22_shw_bot, 1, "input"
         )
         if result is not None:
             value = int.from_bytes(
