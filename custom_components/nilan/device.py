@@ -1142,7 +1142,7 @@ class Device:
     async def get_hps_t22_shw_bottom_temperature(self) -> float:
         """Get HPS T22 SHW Bottom Temperature."""
         result = await self._modbus.async_pb_call(
-            self._unit_id, CTS602InputRegisters.hps_input_t22_shw_bottom, 1, "input"
+            self._unit_id, CTS602InputRegisters.hps_input_t22_shw_bot, 1, "input"
         )
         if result is not None:
             value = int.from_bytes(
