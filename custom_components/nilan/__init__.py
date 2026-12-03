@@ -93,12 +93,14 @@ class NilanEntity(Entity):
     def device_info(self):
         """Device Info."""
         unique_id = self._device.get_device_name + self._device.get_device_type
+        identifiers = {(DOMAIN, unique_id)}
+        if (legacy_type := self._device.get_legacy_device_type) is not None:
+            # Keep matching the device registry entry created while this unit
+            # was detected as Compact P AIR/GEO, so its area and automations stay.
+            identifiers.add((DOMAIN, self._device.get_device_name + legacy_type))
 
         return {
-            "identifiers": {
-                # Serial numbers are unique identifiers within a specific domain
-                (DOMAIN, unique_id),
-            },
+            "identifiers": identifiers,
             "name": self._device.get_device_name,
             "manufacturer": "Nilan",
             "model": self._device.get_device_type,
