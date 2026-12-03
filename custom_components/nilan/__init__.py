@@ -93,6 +93,9 @@ class NilanEntity(Entity):
     def device_info(self):
         """Device Info."""
         unique_id = self._device.get_device_name + self._device.get_device_type
+        # HA 2026.12+ device registry requires str (or None) for versions.
+        hw_version = self._device.get_device_hw_version
+        sw_version = self._device.get_device_sw_version
 
         return {
             "identifiers": {
@@ -102,7 +105,7 @@ class NilanEntity(Entity):
             "name": self._device.get_device_name,
             "manufacturer": "Nilan",
             "model": self._device.get_device_type,
-            "sw_version": self._device.get_device_sw_version,
-            "hw_version": str(self._device.get_device_hw_version),
+            "sw_version": str(sw_version) if sw_version not in (None, "") else None,
+            "hw_version": str(hw_version) if hw_version not in (None, "") else None,
             "suggested_area": "Boiler Room",
         }
